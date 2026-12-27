@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Открой, тут цветок для тебя 🌸</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#ff8fc0}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+p{position:fixed;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom,0px));margin:0;text-align:center;color:var(--ink);font:italic 22px Georgia,serif}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Распускающийся цветок из слов «для тебя»"></canvas>
+<p>для тебя 🌸</p>
+<script>
+const WORD="для тебя•",c=document.getElementById("c"),g=c.getContext("2d");
+let W,H,cell,cols,rows,S,start=performance.now();
+function size(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);
+ cell=Math.max(5,Math.min(W,H)/70);cols=Math.ceil(W/cell);rows=Math.ceil(H/cell);S=Math.min(W*.45,H*.34)}
+addEventListener("resize",size);size();
+c.addEventListener("pointerdown",()=>start=performance.now());
+// слои: [лепестков, длина, подъём]
+const L=[[3,.26,1.5],[4,.4,1.32],[5,.55,1.12],[5,.72,.88],[6,.9,.62],[7,1.08,.34]];
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function point(l,i,u,v,b){const[k,len,lift]=L[l];
+ const phi=i/k*Math.PI*2+l*2.4;
+ const a=1.5+(lift-1.5)*b;
+ const curl=(l<3?.5:-.35)*u*u*b;
+ const r=len*u*Math.cos(a)+.05+l*.012, y=len*u*Math.sin(a+curl)-.12;
+ const w=v*len*.72*Math.pow(Math.sin(Math.PI*(u*.82+.06)),.6);
+ const cup=v*v*.16*len;
+ return[r*Math.cos(phi)-w*Math.sin(phi), y+cup, r*Math.sin(phi)+w*Math.cos(phi)]}
+const stars=Array.from({length:90},()=>[Math.random(),Math.random(),Math.random()*6]);
+function frame(now){
+ const t=(now-start)/1000,b=ease((t-.3)/5);
+ g.fillStyle="#000";g.fillRect(0,0,W,H);
+ for(const[x,y,p]of stars){g.fillStyle=`rgba(255,150,200,${.15+.25*Math.sin(t*1.5+p)**2})`;g.fillRect(x*W,y*H,1.5,1.5)}
+ const z=new Map(),yaw=t*.35,tilt=.85,cy=Math.cos(yaw),sy=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
+ const rot=([x,y,q])=>{const X=x*cy-q*sy,Z=x*sy+q*cy;return[X,y*ct-Z*st,y*st+Z*ct]};
+ const put=(p,light,core)=>{const[x,y,d]=p,s=S*(1+d*.12);
+  const gx=Math.round((W/2+x*s)/cell),gy=Math.round((H*.46-y*s)/cell),key=gx+gy*1000,o=z.get(key);
+  if(!o||d>o[2])z.set(key,[gx,gy,d,light,core])};
+ L.forEach(([k],l)=>{for(let i=0;i<k;i++)for(let a=0;a<=30;a++)for(let e=-14;e<=14;e++){
+  const u=a/30,v=e/14,p=rot(point(l,i,u,v,b)),q=rot(point(l,i,u+.02,v,b)),r=rot(point(l,i,u,v+.02,b));
+  const ax=q[0]-p[0],ay=q[1]-p[1],az=q[2]-p[2],bx=r[0]-p[0],by=r[1]-p[1],bz=r[2]-p[2];
+  let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const n=Math.hypot(nx,ny,nz)||1;
+  const dif=Math.abs((-.45*nx+.7*ny+.55*nz)/n);
+  const edge=a>28||Math.abs(e)>12?.55:0;
+  put(p,Math.min(1,.02+.22*dif*dif+.3*u*u*u+edge),false)}});
+ for(let i=0;i<60;i++){const a=i*2.4,r=.012*Math.sqrt(i);put(rot([r*Math.cos(a),.02+.1*b,r*Math.sin(a)]),.9,true)}
+ g.font=`bold ${cell*1.25}px ui-monospace,Menlo,monospace`;g.textAlign="center";g.textBaseline="middle";
+ for(const[x,y,,v,core]of z.values()){
+  g.fillStyle=core?"#ffd45e":`hsl(${332+v*8},${95}%,${14+Math.pow(v,1.5)*76}%)`;
+  g.fillText(WORD[(x+y*3)%WORD.length],x*cell,y*cell)}
+ requestAnimationFrame(frame)}
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)start-=6000;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
